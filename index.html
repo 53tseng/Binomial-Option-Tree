@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>選擇權二元樹模型評價 - CRR Binomial Tree</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', sans-serif;
+      background-color: #f3f4f6;
+      color: #1f2937;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    /* Excel 風格儲存格邊框 */
+    .excel-grid {
+      border-collapse: collapse;
+    }
+    .excel-grid th,
+    .excel-grid td {
+      border: 1px solid #d1d5db;
+    }
+    .excel-header-col {
+      background-color: #f3f4f6;
+      color: #4b5563;
+      font-weight: 600;
+      text-align: center;
+      font-size: 0.75rem;
+      user-select: none;
+    }
+    .excel-header-row {
+      background-color: #f3f4f6;
+      color: #4b5563;
+      font-weight: 600;
+      text-align: center;
+      font-size: 0.75rem;
+      width: 36px;
+      min-width: 36px;
+      user-select: none;
+    }
+    .excel-input {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      text-align: right;
+      padding: 4px 8px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+      color: #111827;
+      transition: background-color 0.15s;
+    }
+    .excel-input:focus {
+      background-color: #eff6ff;
+      box-shadow: inset 0 0 0 2px #2563eb;
+    }
+    .step-btn {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      line-height: 1;
+      padding: 2px 5px;
+      border-radius: 4px;
+      border: 1px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color 0.12s, border-color 0.12s;
+    }
+    .step-btn:hover {
+      background-color: #e2e8f0;
+      border-color: #94a3b8;
+    }
+    .step-btn:active {
+      background-color: #cbd5e1;
+    }
+    .excel-select {
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      border: none;
+      outline: none;
+      padding: 4px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #111827;
+      cursor: pointer;
+    }
+    .excel-select:focus {
+      background-color: #eff6ff;
+      box-shadow: inset 0 0 0 2px #2563eb;
+    }
+    /* 模擬 Excel 藍色圓角巨集按鈕 */
+    .vba-btn {
+      background: linear-gradient(180deg, #5b9bd5 0%, #4472c4 100%);
+      border: 1px solid #2f5597;
+      color: #ffffff;
+      border-radius: 10px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .vba-btn:hover {
+      background: linear-gradient(180deg, #6ba6dd 0%, #4e7ed1 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    }
+    .vba-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .vba-btn-clear {
+      background: linear-gradient(180deg, #6495ed 0%, #3b6998 100%);
+    }
+    /* 數值寫入動畫 */
+    @keyframes cellPop {
+      0% { background-color: #dbeafe; }
+      100% { background-color: transparent; }
+    }
+    .cell-updated {
+      animation: cellPop 0.5s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 (右上角顯示 53 曾) -->
+  <header class="bg-[#217346] text-white shadow-md px-4 sm:px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="bg-white/15 p-2 rounded-lg">
+        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-base sm:text-lg font-bold tracking-wide">Project 2: Option Valuation using Binomial Trees</h1>
+        <p class="text-xs text-emerald-100 hidden sm:block">選擇權二元樹模型評價 (CRR Model) — Excel VBA 互動網頁版</p>
+      </div>
+    </div>
+
+    <!-- 右上方指定標示：53 曾 -->
+    <div class="flex items-center gap-2 bg-white text-[#217346] font-bold px-4 py-1.5 rounded-lg shadow-sm border border-emerald-200 text-base sm:text-lg tracking-wider select-none">
+      <span>53 曾</span>
+    </div>
+  </header>
+
+  <!-- 工具列與參數提示區 -->
+  <div class="bg-white border-b border-gray-200 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+    <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+      <span class="font-semibold text-gray-700 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+        CRR 中間參數：
+      </span>
+      <div class="flex flex-wrap items-center gap-2 font-mono-num text-gray-600">
+        <span class="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">dt = <strong id="param-dt" class="text-gray-900">0.2000</strong></span>
+        <span class="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">u = <strong id="param-u" class="text-emerald-700">1.0936</strong></span>
+        <span class="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">d = <strong id="param-d" class="text-rose-700">0.9144</strong></span>
+        <span class="bg-gray-100 px-2 py-0.5 rounded border border-gray-200">p = <strong id="param-p" class="text-blue-700">0.5001</strong></span>
+      </div>
+      <div class="flex items-center gap-1.5 text-gray-700 border-l border-gray-200 pl-3">
+        <span class="text-xs font-medium">微調單位:</span>
+        <button type="button" data-step-preset="0.001" onclick="setStepPreset(0.001)" class="step-btn">0.001</button>
+        <button type="button" data-step-preset="0.01" onclick="setStepPreset(0.01)" class="step-btn bg-blue-100 border-blue-400 text-blue-900 font-semibold">0.01</button>
+        <button type="button" data-step-preset="0.1" onclick="setStepPreset(0.1)" class="step-btn">0.1</button>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-600 hover:text-gray-900 select-none">
+        <input type="checkbox" id="toggle-auto-calc" checked class="rounded text-[#217346] focus:ring-[#217346]" />
+        <span>數值微調時自動計算</span>
+      </label>
+      <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-600 hover:text-gray-900 select-none">
+        <input type="checkbox" id="toggle-terminal" class="rounded text-[#217346] focus:ring-[#217346]" onchange="CRRTree()" />
+        <span>顯示到期日 (t = n) 選擇權內含價值</span>
+      </label>
+    </div>
+  </div>
+
+  <!-- 提示訊息框 (取代 alert) -->
+  <div id="toast-box" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-300">
+    <div class="bg-gray-900 text-white px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2 text-sm">
+      <span id="toast-icon">ℹ️</span>
+      <span id="toast-msg"></span>
+    </div>
+  </div>
+
+  <!-- 主要 Excel 工作表區域 -->
+  <main class="flex-1 p-3 sm:p-6 overflow-x-auto">
+    <div class="max-w-full inline-block min-w-full align-middle">
+      <div class="bg-white rounded-xl shadow-sm border border-gray-300 overflow-hidden">
+        
+        <!-- 模擬 Excel 編輯列 (Formula Bar) -->
+        <div class="bg-gray-50 border-b border-gray-300 px-3 py-1.5 flex items-center gap-2 text-xs text-gray-600">
+          <span class="font-mono-num font-bold bg-white border border-gray-300 px-2.5 py-0.5 rounded text-gray-800" id="active-cell-ref">B9</span>
+          <span class="text-gray-400 font-serif italic font-bold px-1">fx</span>
+          <span class="font-mono-num text-gray-700 truncate" id="formula-bar-text">=CRRTree(Spot, K, T, r, VoL, n, OpType, ExType)</span>
+        </div>
+
+        <!-- Excel 表格容器 -->
+        <div class="overflow-x-auto">
+          <table class="excel-grid w-full text-sm" id="spreadsheet-table">
+            <thead id="sheet-thead">
+              <!-- 由 JS 動態產生 A, B, C, D, E... 欄標 -->
+            </thead>
+            <tbody id="sheet-tbody">
+              <!-- 由 JS 動態產生工作表列與儲存格 -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 底部巨集操作按鈕區 (完全對應圖檔中的「清除樹」與「計算選擇權」藍色按鈕) -->
+        <div class="bg-gray-50/80 border-t border-gray-200 px-4 sm:px-8 py-5 flex flex-wrap items-center gap-6">
+          <button
+            type="button"
+            onclick="ClearTree()"
+            title="執行巨集 ClearTree()"
+            class="vba-btn vba-btn-clear px-7 py-3.5 text-sm sm:text-base font-medium tracking-wide flex items-center gap-2 min-w-[140px] justify-center"
+          >
+            <svg class="w-4 h-4 opacity-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>清除樹</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="CRRTree()"
+            title="執行巨集 CRRTree()"
+            class="vba-btn px-7 py-3.5 text-sm sm:text-base font-medium tracking-wide flex items-center gap-2 min-w-[160px] justify-center"
+          >
+            <svg class="w-4 h-4 opacity-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span>計算選擇權</span>
+          </button>
+
+          <div class="text-xs text-gray-500 ml-auto flex flex-col sm:items-end gap-0.5">
+            <span>點擊 <strong>「計算選擇權」</strong> 執行 <code class="bg-gray-200/70 px-1.5 py-0.5 rounded text-gray-700">CRRTree()</code> 巨集</span>
+            <span>點擊 <strong>「清除樹」</strong> 執行 <code class="bg-gray-200/70 px-1.5 py-0.5 rounded text-gray-700">ClearTree()</code> 巨集</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // 初始參數狀態 (完全對應附圖 A1:B8)
+    const state = {
+      Spot: 70,
+      K: 80,
+      T: 1,
+      rf: 0.02,
+      vol: 0.2,
+      n: 5,
+      OpType: 'P',
+      ExType: 'A'
+    };
+
+    // 儲存工作表輸出儲存格資料 (key: "row_col", 1-based)
+    let sheetCells = {};
+
+    // 目前全域小數點微調單位預設值
+    let currentStepPreset = 0.01;
+
+    // 參數列定義 (Row 1 ~ Row 9)
+    const paramRows = [
+      { row: 1, label: 'Spot', key: 'Spot', type: 'number', defaultStep: 0.01, min: 0.0001 },
+      { row: 2, label: 'K', key: 'K', type: 'number', defaultStep: 0.01, min: 0 },
+      { row: 3, label: 'T', key: 'T', type: 'number', defaultStep: 0.01, min: 0.0001 },
+      { row: 4, label: 'r', key: 'rf', type: 'number', defaultStep: 0.001, min: -1 },
+      { row: 5, label: 'VoL', key: 'vol', type: 'number', defaultStep: 0.01, min: 0.0001 },
+      { row: 6, label: 'n', key: 'n', type: 'integer', defaultStep: 1, min: 1, max: 10 },
+      {
+        row: 7,
+        label: 'OpType',
+        key: 'OpType',
+        type: 'select',
+        options: [
+          { value: 'P', text: 'P (賣權 Put)' },
+          { value: 'C', text: 'C (買權 Call)' }
+        ]
+      },
+      {
+        row: 8,
+        label: 'ExType',
+        key: 'ExType',
+        type: 'select',
+        options: [
+          { value: 'A', text: 'A (美式 American)' },
+          { value: 'E', text: 'E (歐式 European)' }
+        ]
+      }
+    ];
+
+    /**
+     * 將數字轉為 Excel 欄位代號 (1 -> A, 2 -> B, ...)
+     */
+    function colIndexToLetter(col) {
+      let temp = '';
+      let letter = '';
+      while (col > 0) {
+        temp = (col - 1) % 26;
+        letter = String.fromCharCode(temp + 65) + letter;
+        col = (col - temp - 1) / 26;
+      }
+      return letter;
+    }
+
+    /**
+     * 取得參數對應的儲存格座標 (如 Spot -> B1)
+     */
+    function getParamCellRef(key) {
+      const found = paramRows.find((p) => p.key === key);
+      return found ? `B${found.row}` : 'B1';
+    }
+
+    /**
+     * 格式化數字顯示 (保留最多 6 位有效小數並去除多餘尾數 0，對齊 Excel 顯示效果)
+     */
+    function formatExcelNumber(num) {
+      if (num === null || num === undefined || isNaN(num)) return '';
+      if (Math.abs(num) < 1e-12) return '0';
+      return Number(num.toFixed(6)).toString();
+    }
+
+    /**
+     * 切換上方工具列的小數微調精度 preset
+     */
+    function setStepPreset(stepVal) {
+      currentStepPreset = stepVal;
+      document.querySelectorAll('[data-step-preset]').forEach((btn) => {
+        const val = parseFloat(btn.getAttribute('data-step-preset'));
+        if (Math.abs(val - stepVal) < 1e-9) {
+          btn.classList.add('bg-blue-100', 'border-blue-400', 'text-blue-900', 'font-semibold');
+        } else {
+          btn.classList.remove('bg-blue-100', 'border-blue-400', 'text-blue-900', 'font-semibold');
+        }
+      });
+      showToast(`小數微調單位已設為 ${stepVal}`, '🔧');
+    }
+
+    /**
+     * 以小數點為單位增減數值 (避免浮點數誤差)
+     */
+    function stepParam(key, direction) {
+      const item = paramRows.find((p) => p.key === key);
+      if (!item) return;
+
+      const step = key === 'rf' && currentStepPreset >= 0.01 ? 0.001 : currentStepPreset;
+      const currentVal = Number(state[key]) || 0;
+      const nextVal = Number((currentVal + direction * step).toFixed(6));
+
+      if (item.min !== undefined && nextVal < item.min) {
+        return;
+      }
+
+      state[key] = nextVal;
+      const inputEl = document.getElementById(`input_${key}`);
+      if (inputEl) {
+        inputEl.value = nextVal;
+      }
+
+      selectCell(getParamCellRef(key), String(nextVal));
+      const autoCalc = document.getElementById('toggle-auto-calc');
+      if (autoCalc && autoCalc.checked) {
+        CRRTree(true);
+      }
+    }
+
+    /**
+     * 更新上方編輯列 (Formula Bar) 顯示
+     */
+    function selectCell(ref, content) {
+      const refEl = document.getElementById('active-cell-ref');
+      const formulaEl = document.getElementById('formula-bar-text');
+      if (refEl) refEl.textContent = ref;
+      if (formulaEl) formulaEl.textContent = content !== '' ? content : '(空白)';
+    }
+
+    /**
+     * 顯示底部提示 Toast
+     */
+    let toastTimer = null;
+    function showToast(msg, icon = 'ℹ️') {
+      const box = document.getElementById('toast-box');
+      const msgEl = document.getElementById('toast-msg');
+      const iconEl = document.getElementById('toast-icon');
+      if (!box || !msgEl || !iconEl) return;
+
+      iconEl.textContent = icon;
+      msgEl.textContent = msg;
+      box.classList.remove('hidden');
+
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2400);
+    }
+
+    /**
+     * 渲染整個 Excel 工作表網格
+     */
+    function renderGrid() {
+      const n = Math.max(1, Math.min(10, parseInt(state.n, 10) || 5));
+      const totalCols = Math.max(11, 5 + n + 1); // 至少顯示到 K 欄
+      const totalRows = Math.max(18, 10 + n + 2); // 至少顯示到第 18 列
+
+      const thead = document.getElementById('sheet-thead');
+      const tbody = document.getElementById('sheet-tbody');
+      if (!thead || !tbody) return;
+
+      // 1. 產生欄標 (A, B, C, ...)
+      let headHtml = '<tr><th class="excel-header-row py-1.5"></th>';
+      for (let c = 1; c <= totalCols; c++) {
+        const colLetter = colIndexToLetter(c);
+        const widthClass = c === 1 ? 'min-w-[115px]' : c === 2 ? 'min-w-[145px]' : 'min-w-[96px]';
+        headHtml += `<th class="excel-header-col py-1.5 px-2 ${widthClass}">${colLetter}</th>`;
+      }
+      headHtml += '</tr>';
+      thead.innerHTML = headHtml;
+
+      // 2. 產生資料列
+      let bodyHtml = '';
+      for (let r = 1; r <= totalRows; r++) {
+        bodyHtml += `<tr><td class="excel-header-row py-1">${r}</td>`;
+
+        for (let c = 1; c <= totalCols; c++) {
+          const cellRef = `${colIndexToLetter(c)}${r}`;
+          const cellKey = `${r}_${c}`;
+
+          // 欄 A (c === 1): 參數名稱與「選擇權價值=」
+          if (c === 1) {
+            const pRow = paramRows.find((p) => p.row === r);
+            if (pRow) {
+              bodyHtml += `<td class="px-2.5 py-1 font-medium text-gray-800 bg-gray-50/50 select-none">${pRow.label}</td>`;
+            } else if (r === 9) {
+              bodyHtml += `<td class="px-2.5 py-1 font-bold text-gray-900 bg-amber-50/70 select-none">選擇權價值=</td>`;
+            } else {
+              bodyHtml += `<td class="px-2 py-1"></td>`;
+            }
+            continue;
+          }
+
+          // 欄 B (c === 2): 參數輸入框與 B9 計算結果
+          if (c === 2) {
+            const pRow = paramRows.find((p) => p.row === r);
+            if (pRow) {
+              if (pRow.type === 'select') {
+                const optionsHtml = pRow.options
+                  .map((opt) => `<option value="${opt.value}" ${state[pRow.key] === opt.value ? 'selected' : ''}>${opt.text}</option>`)
+                  .join('');
+                bodyHtml += `
+                  <td class="p-0 bg-white">
+                    <select
+                      id="input_${pRow.key}"
+                      class="excel-select"
+                      onfocus="selectCell('${cellRef}', this.value)"
+                      onchange="updateParam('${pRow.key}', this.value)"
+                    >${optionsHtml}</select>
+                  </td>`;
+              } else if (pRow.type === 'integer') {
+                bodyHtml += `
+                  <td class="p-0 bg-white">
+                    <div class="flex items-center pr-1">
+                      <input
+                        id="input_${pRow.key}"
+                        type="number"
+                        step="1"
+                        min="1"
+                        max="10"
+                        value="${state[pRow.key]}"
+                        class="excel-input"
+                        onfocus="selectCell('${cellRef}', this.value)"
+                        oninput="handleNChange(this.value)"
+                      />
+                    </div>
+                  </td>`;
+              } else {
+                bodyHtml += `
+                  <td class="p-0 bg-white">
+                    <div class="flex items-center pr-1 gap-0.5">
+                      <input
+                        id="input_${pRow.key}"
+                        type="number"
+                        step="any"
+                        value="${state[pRow.key]}"
+                        class="excel-input"
+                        onfocus="selectCell('${cellRef}', this.value)"
+                        oninput="updateParam('${pRow.key}', this.value)"
+                        onkeydown="if(event.key==='ArrowUp'){event.preventDefault();stepParam('${pRow.key}',1);}else if(event.key==='ArrowDown'){event.preventDefault();stepParam('${pRow.key}',-1);}"
+                      />
+                      <div class="flex flex-col gap-0.5 shrink-0">
+                        <button type="button" tabindex="-1" onclick="stepParam('${pRow.key}', 1)" class="step-btn" title="增加小數單位">+</button>
+                        <button type="button" tabindex="-1" onclick="stepParam('${pRow.key}', -1)" class="step-btn" title="減少小數單位">-</button>
+                      </div>
+                    </div>
+                  </td>`;
+              }
+            } else if (r === 9) {
+              const valObj = sheetCells['9_2'];
+              const displayVal = valObj ? valObj.display : '';
+              const rawVal = valObj ? valObj.raw : '';
+              bodyHtml += `
+                <td
+                  id="cell_9_2"
+                  onclick="selectCell('B9', '${rawVal}')"
+                  class="px-2.5 py-1 text-right font-mono-num font-bold text-[#217346] bg-emerald-50/70 cursor-pointer"
+                >${displayVal}</td>`;
+            } else {
+              bodyHtml += `<td class="px-2 py-1"></td>`;
+            }
+            continue;
+          }
+
+          // 其餘儲存格 (D1:M18 輸出區域)
+          const cellData = sheetCells[cellKey];
+          if (cellData) {
+            const isTitle = c === 4 && (r === 1 || r === 10);
+            const alignClass = isTitle ? 'text-left font-bold text-gray-800 bg-gray-100/80' : 'text-right font-mono-num text-gray-800';
+            bodyHtml += `
+              <td
+                id="cell_${cellKey}"
+                onclick="selectCell('${cellRef}', '${cellData.raw}')"
+                class="px-2 py-1 ${alignClass} cursor-pointer hover:bg-blue-50/50"
+              >${cellData.display}</td>`;
+          } else {
+            bodyHtml += `<td onclick="selectCell('${cellRef}', '')" class="px-2 py-1"></td>`;
+          }
+        }
+
+        bodyHtml += '</tr>';
+      }
+
+      tbody.innerHTML = bodyHtml;
+    }
+
+    /**
+     * 更新參數值並根據「數值微調時自動計算」勾選狀態決定是否即時重算
+     */
+    function updateParam(key, value) {
+      if (key === 'OpType' || key === 'ExType') {
+        state[key] = value;
+      } else {
+        const parsed = parseFloat(value);
+        if (isNaN(parsed)) return;
+        state[key] = parsed;
+      }
+      selectCell(getParamCellRef(key), String(state[key]));
+      const autoCalc = document.getElementById('toggle-auto-calc');
+      if (autoCalc && autoCalc.checked) {
+        CRRTree(true);
+      }
+    }
+
+    /**
+     * 處理期數 n 變更並重繪表格
+     */
+    function handleNChange(value) {
+      let parsed = parseInt(value, 10);
+      if (isNaN(parsed) || parsed < 1) parsed = 1;
+      if (parsed > 10) {
+        parsed = 10;
+        showToast('為保持網頁二元樹版面清晰，期數 n 上限設為 10', '⚠️');
+      }
+      state.n = parsed;
+      renderGrid();
+      CRRTree();
+    }
+
+    /**
+     * 對應 VBA 巨集：Sub ClearTree()
+     * Range("d1:m18").ClearContents (同時清除 B9 選擇權價值)
+     */
+    function ClearTree() {
+      sheetCells = {};
+      renderGrid();
+      selectCell('D1', '');
+      showToast('已執行 ClearTree() 清除二元樹內容', '🧹');
+    }
+
+    /**
+     * 對應 VBA 巨集：Sub CRRTree()
+     */
+    function CRRTree(silent = false) {
+      const Spot = Number(state.Spot);
+      const K = Number(state.K);
+      const T = Number(state.T);
+      const rf = Number(state.rf);
+      const vol = Number(state.vol);
+      const n = Math.max(1, Math.min(10, parseInt(state.n, 10) || 5));
+      const OpType = state.OpType;
+      const ExType = state.ExType;
+
+      if (Spot <= 0 || K < 0 || T <= 0 || vol <= 0) {
+        if (!silent) {
+          showToast('請輸入有效的正數參數 (Spot, T, VoL 必須大於 0)', '⚠️');
+        }
+        return;
+      }
+
+      // 記錄目前聚焦的輸入框資訊，避免重繪時失去焦點
+      const activeEl = document.activeElement;
+      const activeFocusAttr = activeEl ? activeEl.getAttribute('onfocus') : null;
+
+      // 先清除舊資料並確保表格尺寸符合當前 n
+      sheetCells = {};
+      renderGrid();
+
+      // CRR 核心公式
+      const dt = T / n;
+      const u = Math.exp(vol * Math.sqrt(dt));
+      const d = 1 / u;
+      const p = (Math.exp(rf * dt) - d) / (u - d);
+
+      // 更新上方中間參數檢視列
+      document.getElementById('param-dt').textContent = dt.toFixed(4);
+      document.getElementById('param-u').textContent = u.toFixed(6);
+      document.getElementById('param-d').textContent = d.toFixed(6);
+      document.getElementById('param-p').textContent = p.toFixed(6);
+
+      // 1. 建立股價樹 Tree for stock price
+      // VBA: S(0 to n, 1 to n+1)
+      const S = Array.from({ length: n + 1 }, () => Array(n + 2).fill(0));
+      sheetCells['1_4'] = { display: '價格樹', raw: '價格樹' }; // Cells(1, 4) = "價格樹"
+      sheetCells['1_5'] = { display: formatExcelNumber(Spot), raw: Spot }; // Cells(1, 5) = Spot
+      S[0][1] = Spot;
+
+      for (let t = 1; t <= n; t++) {
+        for (let j = 1; j <= t + 1; j++) {
+          S[t][j] = Spot * Math.pow(u, t - j + 1) * Math.pow(d, j - 1);
+          // Cells(j, 5 + t) = S(t, j)
+          sheetCells[`${j}_${5 + t}`] = {
+            display: formatExcelNumber(S[t][j]),
+            raw: S[t][j]
+          };
+        }
+      }
+
+      // 2. 計算到期日選擇權價值 Calculate Terminal Price for Calls and Puts
+      const Op = Array.from({ length: n + 1 }, () => Array(n + 2).fill(0));
+      const showTerminal = document.getElementById('toggle-terminal').checked;
+
+      for (let j = 1; j <= n + 1; j++) {
+        if (OpType === 'C') {
+          Op[n][j] = Math.max(S[n][j] - K, 0);
+        } else if (OpType === 'P') {
+          Op[n][j] = Math.max(K - S[n][j], 0);
+        }
+        // 若使用者勾選顯示到期日選擇權價值，則額外顯示於第 5 + n 欄
+        if (showTerminal) {
+          sheetCells[`${9 + j}_${5 + n}`] = {
+            display: formatExcelNumber(Op[n][j]),
+            raw: Op[n][j]
+          };
+        }
+      }
+
+      // 3. 逆向推導選擇權樹 Calculate Remaining entries for Calls and Puts
+      sheetCells['10_4'] = { display: '選擇權樹', raw: '選擇權樹' }; // Cells(10, 4) = "選擇權樹"
+      for (let t = n - 1; t >= 0; t--) {
+        for (let j = 1; j <= t + 1; j++) {
+          const continuation = Math.exp(-rf * dt) * (p * Op[t + 1][j] + (1 - p) * Op[t + 1][j + 1]);
+          if (ExType === 'A') {
+            if (OpType === 'C') {
+              Op[t][j] = Math.max(S[t][j] - K, continuation);
+            } else if (OpType === 'P') {
+              Op[t][j] = Math.max(K - S[t][j], continuation);
+            }
+          } else if (ExType === 'E') {
+            Op[t][j] = continuation;
+          }
+          // Cells(9 + j, 5 + t) = Op(t, j)
+          sheetCells[`${9 + j}_${5 + t}`] = {
+            display: formatExcelNumber(Op[t][j]),
+            raw: Op[t][j]
+          };
+        }
+      }
+
+      // 4. 輸出最終選擇權價值 Cells(9, 2) = Op(0, 1)
+      const finalOptionValue = formatExcelNumber(Op[0][1]);
+      sheetCells['9_2'] = {
+        display: finalOptionValue,
+        raw: Op[0][1]
+      };
+
+      // 重新渲染並加上更新動畫效果
+      renderGrid();
+      Object.keys(sheetCells).forEach((key) => {
+        const el = document.getElementById(`cell_${key}`);
+        if (el) {
+          el.classList.add('cell-updated');
+        }
+      });
+
+      // 還原輸入框焦點，確保使用者可連續點擊上下箭頭微調小數
+      if (activeFocusAttr) {
+        const restoredEl = document.querySelector(`[onfocus="${activeFocusAttr}"]`);
+        if (restoredEl) {
+          restoredEl.focus();
+        }
+      }
+
+      if (!silent) {
+        selectCell('B9', `${finalOptionValue}  (Op(0,1))`);
+        showToast(`計算完成！選擇權價值 = ${finalOptionValue}`, '📊');
+      }
+    }
+
+    // 頁面載入後初始化表格並自動執行一次 CRRTree()，呈現與附圖一致的結果
+    window.addEventListener('DOMContentLoaded', () => {
+      renderGrid();
+      CRRTree(true);
+    });
+  </script>
+</body>
+</html>
